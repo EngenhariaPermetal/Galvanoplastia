@@ -2045,7 +2045,7 @@ const LATAO_HORAS_AMOSTRA = [5, 7, 9];
 async function sincronizarPausaTanques(){
   if (!sb || !PENDENCIAS.length) return;
   for (const l of LINHAS){
-    const tanques = PENDENCIAS.filter(p => p.escopo === l.id && !p.banho && p.item !== 'Verificar nível do tanque mãe');
+    const tanques = PENDENCIAS.filter(p => p.escopo === l.id && !p.banho); // inclui o Tanque Mãe da linha
     if (!tanques.length) continue;
     const todosDesligados = BANHOS.every(b => banhoDesligado(l.id, b));
     const precisaParar = todosDesligados && tanques.some(p => !p.pausadaAuto);
@@ -2417,10 +2417,17 @@ function buildPlantaSVG(){
       if (pTanque){
         svg += `<g class="plant-dot" data-action="reset-tanque" data-linha="${linhaId}">`;
         svg += `<rect class="etapa-row-bg ${stTanque==='crit'||stTanque==='warn'?stTanque:''}" x="${tmX}" y="${tmTop+tmH-statusBarH}" width="${segW}" height="${statusBarH}"></rect>`;
-        const restTM = minutosRestantes(pTanque.ultima, pTanque.limiteHoras);
-        svg += `<title>Nível verificado há ${fmtCronometro(pTanque.ultima)} · ${fmtRegressivo(pTanque.ultima, pTanque.limiteHoras)}</title>`;
-        svg += `<text class="etapa-label" x="${tmX+segW/2}" y="${tmTop+tmH-statusBarH/2-3}" text-anchor="middle" style="font-size:8px;">${restTM >= 0 ? 'verificar em' : 'vencido há'}</text>`;
-        svg += `<text class="etapa-timer ${stTanque}" x="${tmX+segW/2}" y="${tmTop+tmH-statusBarH/2+11}" text-anchor="middle" style="font-size:10.5px;">${fmtDurMin(Math.abs(restTM), false)}</text>`;
+        const restTM = minutosRestantes(pTanque.ultima, pTanque.limiteHoras, agoraDaPendencia(pTanque));
+        if (pTanque.pausadaAuto){
+          // os 3 banhos da linha desligados → Tanque Mãe pausado, relógio congelado
+          svg += `<title>Pausado: os 3 banhos da linha estão desligados — o relógio está congelado (${fmtRegressivo(pTanque.ultima, pTanque.limiteHoras, agoraDaPendencia(pTanque))}) e volta a contar quando um banho for religado.</title>`;
+          svg += `<text class="etapa-label" x="${tmX+segW/2}" y="${tmTop+tmH-statusBarH/2-3}" text-anchor="middle" style="font-size:8px;">linha parada</text>`;
+          svg += `<text class="etapa-timer off" x="${tmX+segW/2}" y="${tmTop+tmH-statusBarH/2+11}" text-anchor="middle" style="font-size:10.5px;">⏸ pausado</text>`;
+        } else {
+          svg += `<title>Nível verificado há ${fmtCronometro(pTanque.ultima)} · ${fmtRegressivo(pTanque.ultima, pTanque.limiteHoras)}</title>`;
+          svg += `<text class="etapa-label" x="${tmX+segW/2}" y="${tmTop+tmH-statusBarH/2-3}" text-anchor="middle" style="font-size:8px;">${restTM >= 0 ? 'verificar em' : 'vencido há'}</text>`;
+          svg += `<text class="etapa-timer ${stTanque}" x="${tmX+segW/2}" y="${tmTop+tmH-statusBarH/2+11}" text-anchor="middle" style="font-size:10.5px;">${fmtDurMin(Math.abs(restTM), false)}</text>`;
+        }
         svg += `</g>`;
       }
     });
